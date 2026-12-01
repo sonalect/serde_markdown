@@ -6,7 +6,7 @@ before planning; open a note when its topic comes up.
 
 | Note | What it holds |
 | - | - |
-| `crates-io-publish.md` | crates.io: both crates published (0.5.1, by hand); Knowqore and Trusted Publishing still to do |
+| `crates-io-publish.md` | crates.io: both crates published (0.6.0 the latest); Knowqore and Trusted Publishing still to do |
 | `dependency-updates.md` | Renovate, CI, and the relock workflow: what is tracked, the trial schedule, what to verify after the move to mise |
 
 ## References

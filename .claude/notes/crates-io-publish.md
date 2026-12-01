@@ -7,6 +7,11 @@ Published on 16 October 2026 by the owner, by hand with a crates.io token
 0.5.1, owned by the owner's GitHub account. Every release publishes both
 by hand: "Publish on crates.io" in `.claude/skills/versioning/SKILL.md`.
 
+0.6.0 was published on 1 December 2026 from the tag `v0.6.0`, by Claude at
+the owner's explicit request for that release, with the token configured
+on the owner's machine: `--dry-run` first, then both crates in one call.
+The permission is per release, not standing.
+
 ## What the publish needed (in the tree since 0.5.1)
 
 - Both names were free on crates.io (`serde_markdown`,
@@ -34,7 +39,7 @@ by hand: "Publish on crates.io" in `.claude/skills/versioning/SKILL.md`.
 
 ## Still to do
 
-1. **Knowqore** moves from the git tag to `serde_markdown = "0.5"`
+1. **Knowqore** moves from the git tag to `serde_markdown = "0.6"`
    (`.claude/rules/consumers.md`).
 2. **Trusted Publishing**, so the CI publishes instead of the owner:
    configure it in each crate's crates.io settings (repository

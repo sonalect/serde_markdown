@@ -49,21 +49,39 @@ version that is old enough.
 A `buffa` update changes the generated fixtures: its pull request is red on
 `check:generate` until `mise run generate` runs on the branch.
 
-## To verify after the move to mise (1 December 2026)
+## Seen after the move to mise (1 December 2026)
 
-None of this can run locally.
+- CI and `release.yml` passed on all five platforms; `v0.6.0` was
+  released through the workflow.
+- The hosted app read the new configuration within a minute of the push:
+  the Dependency Dashboard lists the crates, the five tools of the mise
+  manager, both buffa plugins (regex), the toolchain, and the actions (the
+  `ubuntu` runner label among them), and held a one-day-old Node back.
+- Crate updates move `Cargo.lock` alone: with `update-lockfile`, from
+  16 October 2026 on, the crate pull requests (#14, #16, #17, #19) changed
+  no `Cargo.toml`. A version outside the range does edit `Cargo.toml`;
+  `in-range-only` would never propose it.
+- The old `repin.yml` fought Renovate: on #17 Renovate force-pushed its
+  own commit again and again (61 times, the last seven with one identical
+  tree), which dropped the repin commit, and the job added it back.
+  `relock.yml` pushes the same way: watch for the same loop.
+- GitHub gave no `macos-arm64` runner four times that day ("The job was
+  not acquired by Runner of type hosted"). **How to apply:** rerun the
+  failed jobs (`gh run rerun <id> --failed`).
+- Once, on `windows-arm64`, the protoc archive failed its checksum. The
+  lock, GitHub's digest of the asset, and three fresh downloads agreed, and
+  the rerun passed: a bad download. **How to apply:** verify the asset the
+  same way before a rerun; never loosen the lock.
 
-- CI on all five platforms, Windows ARM64 first: buf, the x64 builds of
-  protoc, the buffa plugins, and cargo-deny under emulation.
-- The dry run of the release: `gh workflow run Release --ref main`.
-- The Dependency Dashboard lists the mise tools and both buffa plugins.
-- `mise.lock` is format 5 and `min_version` is 2026.11.15. Whether the
-  hosted app's mise is that new; if it is older, it cannot update the
-  lock, and `relock.yml` has to.
-- The first tool pull request: whether the hosted app updates `mise.lock`
-  itself, and whether `relock.yml` pushes when it does not.
-- The first security pull request: what Cargo's quarantine does inside
-  Renovate when the fix is younger than 2 days.
+Still not seen:
+
+- A tool pull request: whether the hosted app updates `mise.lock` (format
+  5) itself. Its source runs `mise lock <tools>` for the mise manager's
+  tools, not for the regex manager's. If it does, `relock.yml` is needed
+  for the buffa plugins alone, and a buffa update needs a hand on the
+  branch anyway (`mise run generate`).
+- A security pull request: Renovate ignores `minimumReleaseAge` for it,
+  and what Cargo's quarantine does then is unknown.
 
 ## Changelog
 
