@@ -19,7 +19,7 @@ The complete mapping is in [DESIGN.md](https://github.com/sonalect/serde_markdow
 ```toml
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_markdown = "0.5"
+serde_markdown = "0.6"
 ```
 
 The optional parts are [features](#features). It needs Rust 1.88 or newer.
@@ -188,7 +188,7 @@ every function, under the same name, with the same arguments, the same
 document, and the same errors.
 
 ```toml
-serde_markdown = { version = "0.5", features = ["tokio"] }
+serde_markdown = { version = "0.6", features = ["tokio"] }
 ```
 
 | Sync, `serde_markdown::` | Async, `serde_markdown::tokio::` |
