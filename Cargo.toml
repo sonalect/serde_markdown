@@ -53,6 +53,10 @@ warnings = "deny"
 [workspace.lints.clippy]
 all = "deny"
 
+# A dependency a manifest names but no target of the crate uses.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+
 [profile.release]
 codegen-units = 1
 lto = "thin"

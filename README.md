@@ -277,47 +277,6 @@ through `to_string` and `from_str` like any struct.
 [`rust/examples/protobuf/build.rs`](https://github.com/sonalect/serde_markdown/blob/main/rust/examples/protobuf/build.rs) is a
 complete build script.
 
-### The option in Bazel
-
-The option comes with the Cargo dependency; there is no Bazel module to depend
-on as well. crate_universe fetches the crate with its `proto/` directory. Name
-the file with an annotation, alias it into the hub, and stage it for buf:
-
-```starlark
-# rust.MODULE.bazel, next to the `from_cargo` (or `from_specs`) of hub `crates`
-crate.annotation(
-    crate = "serde_markdown",
-    additive_build_file_content = """
-filegroup(
-    name = "proto",
-    srcs = ["proto/markdown/options.proto"],
-    visibility = ["//visibility:public"],
-)
-""",
-    extra_aliased_targets = {"serde_markdown_proto": "proto"},
-)
-```
-
-```starlark
-# BUILD.bazel
-load("@bazel_utils_buf//:buf.bzl", "buf_deps")
-
-buf_deps(
-    name = "markdown",
-    srcs = ["@crates//:serde_markdown_proto"],
-    strip_import_prefix = "/proto",  # stages markdown/options.proto
-    visibility = ["//visibility:public"],
-)
-```
-
-Repin the crate_universe lockfile after adding the annotation.
-
-`serde_markdown::PROTO_INCLUDE` is for Cargo builds. Under Bazel it holds an
-execution-root path fixed at compile time, not a directory a build script can
-rely on; a Bazel build script takes the directory from the annotated filegroup
-instead, as [`rust/examples/protobuf/BUILD.bazel`](https://github.com/sonalect/serde_markdown/blob/main/rust/examples/protobuf/BUILD.bazel)
-does with the environment variable `SERDE_MARKDOWN_PROTO_INCLUDE`.
-
 ## Features
 
 | Feature | Default | What it adds |
@@ -346,10 +305,6 @@ Three runnable programs in [`rust/examples`](https://github.com/sonalect/serde_m
 cargo run -p example-page
 cargo run -p example-protobuf   # needs protoc (`PROTOC` or PATH)
 cargo run -p example-tokio
-
-bazel run //rust/examples/page
-bazel run //rust/examples/protobuf
-bazel run //rust/examples/tokio
 ```
 
 ## Development
@@ -363,36 +318,45 @@ bazel run //rust/examples/tokio
 | [`proto/markdown/testdata`](https://github.com/sonalect/serde_markdown/tree/main/proto/markdown/testdata) | fixture messages of the tests (not public API) |
 | [`rust/proto`](https://github.com/sonalect/serde_markdown/tree/main/rust/proto) | their generated buffa code |
 | [`rust/examples`](https://github.com/sonalect/serde_markdown/tree/main/rust/examples) | the runnable examples |
-| [`DESIGN.md`](https://github.com/sonalect/serde_markdown/blob/main/DESIGN.md) | the mapping, the API, Bazel and Buf |
+| [`DESIGN.md`](https://github.com/sonalect/serde_markdown/blob/main/DESIGN.md) | the mapping, the API, mise and Buf |
 | [`ROADMAP.md`](https://github.com/sonalect/serde_markdown/blob/main/ROADMAP.md) | work stages M0–M16 |
 
-The fast loop, and the gate before a commit (tests, clippy, cargo audit,
-buf lint, the generate check, buildifier, markdownlint):
+[mise](https://mise.jdx.dev) fetches every tool outside Cargo at the version
+[`mise.toml`](https://github.com/sonalect/serde_markdown/blob/main/mise.toml)
+pins and checks it against `mise.lock`; Rust comes from
+`rust-toolchain.toml` through rustup. Once:
+
+```bash
+mise trust && mise install --locked
+```
+
+The fast loop, and the gate before a commit (tests and clippy in each
+feature set, rustfmt, cargo-deny, `mise audit`, buf lint and format, the
+generate check, markdownlint):
 
 ```bash
 cargo test --workspace --all-features   # --all-features builds the async form too
 cargo clippy --workspace --all-targets --all-features
 
-bazel test //...
+mise run gate
 ```
 
 After changing a fixture `.proto`, regenerate `rust/proto/markdown` (the gate
 fails while it differs):
 
 ```bash
-bazel run //proto/markdown:generate
+mise run generate
 ```
 
-Formatting is `bazel run` only; `bazel test` never rewrites files:
+`mise run format` formats the Rust and the protos in place; the gate never
+rewrites files.
 
-```bash
-bazel run //proto/markdown:format  # buf format
-bazel run //bazel:format           # buildifier
-```
+Cargo takes no crate version published less than two days ago
+(`.cargo/config.toml`, respected from Cargo 1.100).
 
 Buf ships the well-known types, so [`buf.yaml`](https://github.com/sonalect/serde_markdown/blob/main/buf.yaml) has no dependencies.
 It lists `rust/markdown/proto`, `proto/`, and `rust/examples/protobuf/proto`,
 so the Buf language server resolves `import "markdown/options.proto"`;
 [`buf.gen.rust.yaml`](https://github.com/sonalect/serde_markdown/blob/main/buf.gen.rust.yaml) generates `proto/` only.
-`example-protobuf` compiles its proto in `build.rs` with `protoc`; Bazel takes
-the prebuilt protoc of the protobuf toolchain.
+`example-protobuf` compiles its proto in `build.rs` with `protoc`: the one
+`mise.toml` pins, or any on `PATH` or in `PROTOC`.

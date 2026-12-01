@@ -8,6 +8,20 @@ API changes bump the minor.
 
 ## [Unreleased]
 
+### Changed
+
+- The repository builds with Cargo alone; mise (`mise.toml`) pins the other
+  tools, and `mise run gate` is the check CI runs.
+
+### Removed
+
+- Bazel support: the `serde_markdown` Bazel module, every BUILD file, and
+  the instructions for reaching the option from a Bazel build. The
+  `(markdown.body)` option still ships in the crate, at
+  `proto/markdown/options.proto`, and `PROTO_INCLUDE` names its include
+  directory. A build that loads a Bazel label of this repository stays on
+  0.5.1.
+
 ## [0.5.1] - 2026-10-16
 
 ### Added

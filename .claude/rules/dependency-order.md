@@ -5,6 +5,15 @@ Do not append at the bottom.
 
 ## Cargo.toml
 
+- Every dependency, external or path, is declared once, in the root
+  `[workspace.dependencies]`, with its version and default features. A
+  crate takes it with `{ workspace = true }`, adding only `features`,
+  `optional`, or (edition 2024) `default-features`. No version in a member
+  manifest. A crate only an example uses gets a comment there saying so.
+- An unused dependency fails the build: `[workspace.lints.cargo]`
+  `unused_dependencies = "deny"` (Cargo 1.100). Remove it, do not allow
+  it. A crate a feature brings for its effect alone, with no call in the
+  code, is named by `use <crate> as _;` with a comment saying why.
 - `[workspace.members]`: alphabetical by path.
 - `[workspace.dependencies]`, `[dependencies]`, `[dev-dependencies]`,
   `[build-dependencies]`, per-target tables: two zones, decided by the
@@ -31,11 +40,11 @@ serde = { workspace = true }
 yaml_serde = { workspace = true, optional = true }
 ```
 
-## BUILD.bazel
+## mise.toml
 
-`deps` / `proc_macro_deps` lists: alphabetical. Workspace `//rust/…` first,
-then `@serde_markdown_cargo//:…`. `bazel run //bazel:format` sorts what
-buildifier can.
+`[tools]` and `[tool_alias]`: grouped by purpose under a comment (Protocol
+Buffers, Rust, Markdown), the entries of a group alphabetical, a plugin
+right after the tool it plugs into.
 
-Does not replace `dependency-quarantine.md` or the crate_universe repin
-(`cargo-bazel-lock.md`).
+Does not replace `dependency-quarantine.md`, which applies to every tool
+`mise.toml` pins.

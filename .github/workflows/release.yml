@@ -1,0 +1,103 @@
+# Runs only for a version tag, never for a plain commit:
+#   1. the tag must be annotated, point at a commit on main, carry release
+#      notes in its message (.claude/rules/release-tag.md), and match the
+#      version in Cargo.toml and CHANGELOG.md;
+#   2. all of CI (ci.yml): the gate on five platforms, and the published
+#      crates with the minimum Rust version;
+#   3. when all of these pass, the GitHub Release for the tag, titled with
+#      the tag message's subject, the message's body as notes. The crates go
+#      to crates.io by hand (.claude/skills/versioning/SKILL.md).
+# A manual run (workflow_dispatch) is the dry run before tagging: step 2,
+# without the publish.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag is annotated, on main, and matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          # The checkout may hold the tag as a lightweight ref: fetch the
+          # tag object itself, and main to compare with.
+          git fetch --force origin "+refs/tags/${tag}:refs/tags/${tag}" \
+            "+refs/heads/main:refs/remotes/origin/main"
+          if [[ "$(git cat-file -t "refs/tags/${tag}")" != tag ]]; then
+            echo "${tag} is not an annotated tag" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$(git rev-parse "${tag}^{commit}")" origin/main; then
+            echo "${tag} does not point at a commit on main" >&2
+            exit 1
+          fi
+          body="$(git tag -l --format='%(contents:body)' "${tag}")"
+          if [[ -z "${body//[[:space:]]/}" ]]; then
+            echo "the message of ${tag} has no body: it is the release notes" >&2
+            exit 1
+          fi
+          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          echo "tag ${GITHUB_REF_NAME}, Cargo.toml ${cargo_version}"
+          test "${GITHUB_REF_NAME}" = "v${cargo_version}"
+          grep -q "^## \[${cargo_version}\]" CHANGELOG.md
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Release
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          git fetch --force origin "+refs/tags/${tag}:refs/tags/${tag}"
+          # The tag message: its subject is the title, its body the notes.
+          title="$(git tag -l --format='%(contents:subject)' "${tag}")"
+          git tag -l --format='%(contents:body)' "${tag}" > "${RUNNER_TEMP}/notes.md"
+          test -n "${title}"
+          test -s "${RUNNER_TEMP}/notes.md"
+          gh release create "${tag}" \
+            --title "${title}" \
+            --notes-file "${RUNNER_TEMP}/notes.md" \
+            --verify-tag

@@ -25,13 +25,10 @@ by hand: "Publish on crates.io" in `.claude/skills/versioning/SKILL.md`.
 - README: absolute GitHub URLs (crates.io breaks relative ones), the
   crates.io dependency (`serde_markdown = "0.5"`), badges. Both packages
   take it as their readme.
-- `keywords`, `categories`, `exclude = ["BUILD.bazel"]`, and a copy of
-  `LICENSE` in both packages; `[package.metadata.docs.rs] all-features` for
-  `serde_markdown`. `proto/` (the `(markdown.body)` option behind
-  `PROTO_INCLUDE` and the Bazel annotation) and `testdata/` stay in the
-  package.
-- `.bazelignore` with `target`: `cargo package` unpacks each crate into
-  `target/package/` with its `BUILD.bazel`, which `//...` would pick up.
+- `keywords`, `categories`, and a copy of `LICENSE` in both packages;
+  `[package.metadata.docs.rs] all-features` for `serde_markdown`. `proto/`
+  (the `(markdown.body)` option behind `PROTO_INCLUDE`) and `testdata/`
+  stay in the package.
 - The publish step in `.claude/skills/versioning/SKILL.md`; the derive's
   exact version is a lockstep file.
 

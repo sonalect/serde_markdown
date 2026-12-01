@@ -3,7 +3,7 @@
 use std::env;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use buffa::Message;
@@ -20,7 +20,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=PROTOC");
     println!("cargo:rerun-if-env-changed=PROTOBUF_INCLUDE");
-    println!("cargo:rerun-if-env-changed=SERDE_MARKDOWN_PROTO_INCLUDE");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let out_dir = PathBuf::from(env::var("OUT_DIR")?);
@@ -31,16 +30,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!("cargo:rerun-if-changed={}", page_proto.display());
 
-    let markdown_include = include_root(markdown_proto_include(), "markdown/options.proto")?;
+    let markdown_include = PathBuf::from(serde_markdown::PROTO_INCLUDE);
     let options_proto = markdown_include.join("markdown/options.proto");
     println!("cargo:rerun-if-changed={}", options_proto.display());
 
     let mut includes = vec![proto_dir.clone(), markdown_include];
     if let Some(protobuf_include) = protobuf_include_dir() {
-        includes.push(include_root(
-            protobuf_include,
-            "google/protobuf/descriptor.proto",
-        )?);
+        includes.push(protobuf_include);
     }
 
     let fds_path = out_dir.join("page.fdset");
@@ -76,53 +72,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     config.compile()?;
     Ok(())
-}
-
-fn markdown_proto_include() -> PathBuf {
-    env::var_os("SERDE_MARKDOWN_PROTO_INCLUDE").map_or_else(
-        || PathBuf::from(serde_markdown::PROTO_INCLUDE),
-        PathBuf::from,
-    )
-}
-
-/// Resolve an include root that contains `needle`.
-///
-/// Bazel `$(execpath file)/../..` is not a real directory until `..` is
-/// walked lexically, and the number of `..` segments depends on how deep
-/// the proto file sits under the include root.
-fn include_root(path: PathBuf, needle: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let normalized = normalize_path(&path);
-    let mut cur = normalized.clone();
-    if cur.is_file() {
-        let _ = cur.pop();
-    }
-    loop {
-        if cur.join(needle).is_file() {
-            return Ok(cur);
-        }
-        if !cur.pop() {
-            return Err(format!(
-                "could not find {needle} above {} (from {})",
-                normalized.display(),
-                path.display()
-            )
-            .into());
-        }
-    }
-}
-
-fn normalize_path(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::ParentDir => {
-                let _ = out.pop();
-            }
-            Component::CurDir => {}
-            rest => out.push(rest),
-        }
-    }
-    out
 }
 
 fn protobuf_include_dir() -> Option<PathBuf> {

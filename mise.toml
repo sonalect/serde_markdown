@@ -1,0 +1,147 @@
+# The tools of serde_markdown outside Cargo, and its tasks: the gate, the
+# generate of the test fixtures' protobuf code, the formatters.
+#
+# mise fetches every tool at the version below and checks it against
+# `mise.lock` (URL and sha256 per platform). Rust comes from
+# `rust-toolchain.toml` through rustup.
+#
+# `mise run gate` is the gate before a commit; `mise run generate` writes
+# `rust/proto/markdown`; `mise run format` formats everything in place.
+
+# mise.lock is lockfile format 5, which an older mise cannot read.
+min_version = "2026.11.15"
+
+[settings]
+lockfile = true
+# The quarantine (.claude/rules/dependency-quarantine.md): what mise picks
+# itself, the transitive packages of npm tools included, is at least two
+# days old. Exact versions below are not filtered; their age is checked
+# when they are set.
+minimum_release_age = "2d"
+
+# Each protoc plugin goes by its name in buf.gen.rust.yaml. Both buffa
+# plugins come from one release; `matching` picks each one's asset.
+[tool_alias]
+protoc-gen-buffa = "github:anthropics/buffa"
+protoc-gen-buffa-packaging = "github:anthropics/buffa"
+
+[tools]
+# Protocol Buffers: buf, the plugins buf.gen.rust.yaml names, and protoc,
+# which the build script of rust/examples/protobuf runs. buffa ships no
+# Windows ARM64 build: there its x64 one runs under the emulation of
+# Windows 11. The buffa plugins and the buffa crates stay on one version.
+buf = "1.75.0"
+protoc = "36.2"
+protoc-gen-buffa = { version = "0.9.2", matching = "protoc-gen-buffa-v", bin = "protoc-gen-buffa", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-v{{ version }}-windows-x86_64.exe" } } }
+protoc-gen-buffa-packaging = { version = "0.9.2", matching = "protoc-gen-buffa-packaging-v", bin = "protoc-gen-buffa-packaging", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-packaging-v{{ version }}-windows-x86_64.exe" } } }
+
+# Rust: the checks of the dependency graph (deny.toml).
+cargo-deny = "0.22.2"
+
+# Markdown.
+node = "26.13.1"
+"npm:markdownlint-cli2" = "0.24.2"
+
+# Every task script is bash: on Windows, the bash of Git for Windows.
+[tasks.generate]
+description = "Write the buffa code of the test fixtures into rust/proto/markdown"
+shell = "bash -c"
+# The tree holds only what the plugins write, so it starts empty: a file of
+# a removed fixture does not stay behind.
+run = '''
+set -eu
+rm -rf rust/proto/markdown
+buf generate --template buf.gen.rust.yaml
+'''
+
+[tasks."check:generate"]
+description = "Fail while rust/proto/markdown differs from what the plugins write"
+shell = "bash -c"
+run = '''
+set -eu
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+buf generate --template buf.gen.rust.yaml -o "$tmp"
+git diff --no-index --exit-code "$tmp/rust/proto/markdown" rust/proto/markdown
+'''
+
+[tasks."lint:proto"]
+description = "buf lint, and buf format check, over every proto"
+shell = "bash -c"
+run = '''
+set -eu
+buf lint
+buf format --diff --exit-code
+'''
+
+[tasks."lint:rust"]
+description = "clippy over every crate, in each feature set of serde_markdown"
+shell = "bash -c"
+# One build unifies the features of every crate it selects: the examples
+# turn on `buffa` and `tokio`. Each reduced set of serde_markdown is its
+# own run: one format left out at a time (the `FormatDisabled` paths), no
+# feature at all, and each optional module without a format.
+run = '''
+set -eu
+cargo clippy --workspace --all-targets --all-features --locked
+for features in derive,json,yaml derive,json,toml derive,toml,yaml "" tokio buffa; do
+  echo "== serde_markdown, features: ${features:-none}"
+  cargo clippy -p serde_markdown --all-targets --no-default-features --features "$features" --locked
+done
+'''
+
+[tasks."fmt:rust"]
+description = "Fail on hand-written Rust that rustfmt would change"
+run = "cargo fmt --all --check"
+
+[tasks."deny:rust"]
+description = "Vulnerabilities, licences, duplicates and sources of Cargo.lock (deny.toml; needs the network)"
+# A stale entry of `skip` in deny.toml fails too, so the list never outlives
+# its duplicates.
+run = "cargo deny --locked check --hide-inclusion-graph -D unnecessary-skip -D unmatched-skip"
+
+[tasks."audit:tools"]
+description = "Known vulnerabilities in the versions [tools] pins (OSV.dev; needs the network)"
+run = "mise audit"
+
+[tasks."lint:markdown"]
+description = "markdownlint over every *.md"
+run = "markdownlint-cli2"
+
+[tasks.test]
+description = "The tests of every crate, doc tests included, in each feature set of serde_markdown"
+shell = "bash -c"
+# The same feature sets as lint:rust.
+run = '''
+set -eu
+cargo test --workspace --all-features --locked
+for features in derive,json,yaml derive,json,toml derive,toml,yaml "" tokio buffa; do
+  echo "== serde_markdown, features: ${features:-none}"
+  cargo test -p serde_markdown --no-default-features --features "$features" --locked
+done
+'''
+
+[tasks.gate]
+description = "The gate before a commit"
+depends = [
+  "check:generate",
+  "lint:proto",
+  "lint:rust",
+  "fmt:rust",
+  "deny:rust",
+  "audit:tools",
+  "lint:markdown",
+  "test",
+]
+
+[tasks."format:rust"]
+description = "Format the hand-written Rust in place"
+run = "cargo fmt --all"
+
+[tasks."format:proto"]
+description = "Format every proto in place"
+run = "buf format --write"
+
+[tasks.format]
+description = "Format everything in place"
+depends = ["format:rust", "format:proto"]

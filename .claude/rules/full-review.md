@@ -2,8 +2,8 @@
 
 When the owner asks for a **full review**, review **all code and all
 docs** in the repository. That means every handwritten source file
-(`src/`, `tests/`, the derive macro, BUILD, proto, generated code, golden
-documents, examples, scripts), and every document (`DESIGN.md`,
+(`src/`, `tests/`, the derive macro, proto, generated code, golden
+documents, examples, scripts, `mise.toml` and its tasks, the workflows), and every document (`DESIGN.md`,
 `ROADMAP.md`, README, CHANGELOG, and equivalent). Not the documents alone.
 Not the current diff. Not the last stage. Not the focused file.
 

@@ -7,17 +7,15 @@ before planning; open a note when its topic comes up.
 | Note | What it holds |
 | - | - |
 | `crates-io-publish.md` | crates.io: both crates published (0.5.1, by hand); Knowqore and Trusted Publishing still to do |
-| `dependency-updates.md` | Renovate, CI, and the repin workflow: what is tracked, the trial schedule, what to watch |
+| `dependency-updates.md` | Renovate, CI, and the relock workflow: what is tracked, the trial schedule, what to verify after the move to mise |
 
 ## References
 
 - Design and decisions: `DESIGN.md` (§12 resolved decisions); work order:
   `ROADMAP.md`.
 - Anchor consumer: Knowqore, `github.com/sonalect/knowqore`, usually
-  cloned as `../knowqore` (`.claude/rules/consumers.md`). Up to `v0.3.1` it
-  pins this library twice: the crate by Cargo git tag, and the Bazel module
-  by `bazel_dep` + `git_override` for `proto/markdown/options.proto` (the
-  pins drifted: Cargo `v0.3.1`, `bazel_dep` `0.2.3`). From the release
-  that moves the option into the crate, it drops the `bazel_dep` and adds
-  the crate_universe annotation of the README, "Proto option".
-- Bazel helpers: `github.com/sonalect/bazel_utils` (`../bazel_utils`).
+  cloned as `../knowqore` (`.claude/rules/consumers.md`). On 1 December
+  2026 it takes the crate by Cargo git tag `v0.5.1`, with no Bazel module
+  of this library, and `git grep` finds no use of `options.proto` there.
+- The build setup is taken from `../protocontract-buffa.rs` (`mise.toml`,
+  the quarantine, `release.yml`).

@@ -14,6 +14,9 @@ Do not silence warnings with `allow` on hand-written code.
 
 Every workspace crate must include `[lints] workspace = true`.
 
+That includes Cargo's own lint `unused_dependencies`: remove the
+dependency (`dependency-order.md`).
+
 ## Exception: generated files
 
 Generated sources (protobuf, bindgen, crate build scripts, `*_pb.rs`,

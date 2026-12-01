@@ -1,24 +1,24 @@
 ---
 name: versioning
 description: >-
-  Bump the crates and the Bazel module of this repository in lockstep (Rust-style
-  0.x or SemVer after 1.0.0), update CHANGELOG.md, create the matching GitHub tag,
-  and publish the GitHub Release. Use when releasing, tagging, publishing a
-  GitHub release, bumping version, editing MODULE.bazel or workspace package
-  version, or adding a CHANGELOG section.
+  Bump the crates of this repository in lockstep (Rust-style 0.x or SemVer
+  after 1.0.0), update CHANGELOG.md, and create the matching GitHub tag, whose
+  CI workflow tests five platforms and publishes the GitHub Release. Use when
+  releasing, tagging, publishing a GitHub release, bumping version, editing
+  the workspace package version, or adding a CHANGELOG section.
 ---
 
 # Versioning
 
 One release version for the whole repository: the crates (`serde_markdown`
-and every workspace member) and the Bazel module `serde_markdown`. Document
+and every workspace member). Document
 versions in `DESIGN.md` / `ROADMAP.md` (`Version 0.1`) are **not** this
 number.
 
 ## Scheme
 
-Versions are `MAJOR.MINOR.PATCH`. `module(version = "0.1.0")` and Cargo
-`version = "0.1.0"` have **no** `v`. The git tag **does**: `v0.1.0`.
+Versions are `MAJOR.MINOR.PATCH`. Cargo `version = "0.1.0"` has **no**
+`v`. The git tag **does**: `v0.1.0`.
 
 If **major is 0** (Rust approach, also stated in `CHANGELOG.md`):
 
@@ -37,13 +37,11 @@ stable public API.
 **Breaking** means consumer-visible (`.claude/rules/consumers.md`): a
 renamed or removed public item (function, type, trait, feature), a changed
 error kind, a changed `(markdown.body)` option (file, place, import path,
-field number), a removed Bazel label a consumer uses, or a document an
-earlier release wrote that this one cannot read. Toolchain pins
-(Bazel, rustc) are a patch (0.x) or minor (≥1.0) unless they force a
-breaking change.
+field number), or a document an earlier release wrote that this one cannot
+read. Toolchain and CI pins (the tools of `mise.toml`, rustc) are a patch
+(0.x) or minor (≥1.0) unless they force a breaking change.
 
-Pinned `bazel_utils_*` / `rules_rust` / Buf versions are **not** this
-number.
+The versions `mise.toml` pins are **not** this number.
 
 ## Dependency moves
 
@@ -63,8 +61,8 @@ under `[dependencies]` (an optional one included), goes into one
 `### Changed` line: `` Dependencies: at least `serde` 1.0.230, `toml`
 1.1.7. `` A move of `Cargo.lock` alone changes nothing for a consumer and
 stays out. Crates only the examples, tests, or
-`serde_markdown-proto` use, and tooling (Bazel, `bazel_utils`, buf, the
-protoc plugins, the Rust toolchain, GitHub Actions), stay out. A major
+`serde_markdown-proto` use, and tooling (the tools of `mise.toml`, the
+Rust toolchain, GitHub Actions), stay out. A major
 move of a crate whose types the public API exposes (`buffa`, `serde`) is
 breaking: bump as for a breaking change.
 
@@ -72,7 +70,6 @@ breaking: bump as for a breaking change.
 
 Set the same `MAJOR.MINOR.PATCH` everywhere:
 
-- Root `MODULE.bazel`: `module(version = …)`
 - Root `Cargo.toml`: `[workspace.package] version` (members use
   `version.workspace = true`)
 - `CHANGELOG.md`: move `## [Unreleased]` notes into `## [MAJOR.MINOR.PATCH] -
@@ -86,45 +83,46 @@ Set the same `MAJOR.MINOR.PATCH` everywhere:
   range, `MAJOR.MINOR` while major is 0 (`"0.5"`), `MAJOR` after; change
   them only when a release leaves that range.
 
-Refresh `Cargo.lock`, `cargo-bazel-lock.json`
-(`.claude/rules/cargo-bazel-lock.md`), and `MODULE.bazel.lock` if they
-change.
+Refresh `Cargo.lock` (`cargo update --workspace` moves only this
+repository's own crates); read its diff.
 
 ## Release
 
-After the version commit is on the default branch, create an annotated tag,
-push it, and **publish a GitHub Release for that tag** (only when the user
-asked to release). A tag without a published Release is incomplete. Do not
-leave the Release as a draft. Do not mark it prerelease unless the user
-asked. Do not backfill older tags.
+Only when the owner asked to release, and only from `main`:
 
-```bash
-git tag -a "vMAJOR.MINOR.PATCH" -m "vMAJOR.MINOR.PATCH"
-git push origin "vMAJOR.MINOR.PATCH"
-```
+1. Commit the version bump and `CHANGELOG.md` on `main` (after
+   `mise run gate`) and push it.
+2. Run the workflow by hand on `main` and wait for it: all of CI, no
+   Release.
 
-Release notes are the Keep a Changelog body for `## [MAJOR.MINOR.PATCH]` in
-`CHANGELOG.md` (after that heading, until the next second-level heading,
-so `## Links` stays out). Fail if that
-heading is missing. Do not use `--generate-notes` or `--notes-from-tag`.
+   ```bash
+   gh workflow run Release --ref main
+   gh run watch "$(gh run list --workflow Release --branch main --limit 1 --json databaseId -q '.[0].databaseId')"
+   ```
 
-```bash
-notes="$(mktemp)"
-# The skill loader substitutes positional placeholders, so this block
-# avoids them; escape each `.` of the version in the pattern.
-sed -n '/^## \[MAJOR\.MINOR\.PATCH\]/,/^## /{/^## /d;p;}' CHANGELOG.md \
-  | sed '/./,$!d' > "$notes"
-test -s "$notes"
+3. Create the annotated tag with the release notes as its message and push
+   it, exactly as `.claude/rules/release-tag.md` says (a file,
+   `--cleanup=verbatim`, read back before the push). Do not backfill older
+   tags.
 
-gh release create "vMAJOR.MINOR.PATCH" \
-  --title "vMAJOR.MINOR.PATCH" \
-  --notes-file "$notes" \
-  --verify-tag
-rm -f "$notes"
-```
+The tag starts `.github/workflows/release.yml`; nothing else does. It:
 
-Run `git` / `gh` from the clone root with unrestricted permissions. Return
-the Release URL when it succeeds.
+1. fails at once unless the tag is annotated, points at a commit on
+   `main`, has a message body, and is `v` plus the version in `Cargo.toml`
+   with `## [MAJOR.MINOR.PATCH]` in `CHANGELOG.md`;
+2. runs all of CI (`ci.yml`): `mise run gate` on five platforms, and the
+   published crates with the minimum Rust version;
+3. when all of that passes, publishes the GitHub Release for the tag: the
+   tag message's subject is the title, its body the notes. Not a draft, not
+   a prerelease.
+
+Do not run `gh release create` by hand. A tag whose workflow failed has no
+Release: fix the cause on `main`, delete the tag locally and on `origin`,
+and tag the fixed commit.
+
+Watch the run with `gh run watch` and return the Release URL when it
+succeeds. Run `git` / `gh` from the clone root with unrestricted
+permissions.
 
 ## Publish on crates.io
 

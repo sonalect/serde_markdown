@@ -10,7 +10,7 @@ first, the gates run, and only then the documents move — **once**.
 3. Documents: one pass, in the same commit or the next one. Here the
    normative text is `DESIGN.md`, the comments of the proto, README, and
    CHANGELOG. `ROADMAP.md` follows in the same pass: tick a box, or mark a
-   stage done, only when its proof passes under `bazel test //...`.
+   stage done, only when its proof passes under `mise run gate`.
 
 ## Budget
 

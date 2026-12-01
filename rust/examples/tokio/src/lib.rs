@@ -105,11 +105,9 @@ mod tests {
             .expect("runtime")
     }
 
-    /// A file in the test's scratch directory (Bazel's `TEST_TMPDIR`, else
-    /// the system's).
+    /// A file in the system's temporary directory, named after this process.
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::var_os("TEST_TMPDIR").map_or_else(std::env::temp_dir, PathBuf::from);
-        dir.join(format!("{name}-{}.md", std::process::id()))
+        std::env::temp_dir().join(format!("{name}-{}.md", std::process::id()))
     }
 
     #[test]

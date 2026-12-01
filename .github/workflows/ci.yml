@@ -1,28 +1,41 @@
-# The gate of every pull request, of main, and of every release tag: builds
-# and tests the library on all six supported platforms (Linux, macOS, Windows;
-# amd64 and arm64) with `bazel test //...`, the same command
-# `.claude/rules/commit-after-tests.md` runs before a local commit.
+# The gate of every pull request and of main, on all five supported platforms
+# (Linux and Windows on amd64 and arm64, macOS on arm64): `mise run gate`
+# (mise.toml), the command `.claude/rules/commit-after-tests.md` runs before
+# a local commit. release.yml calls this workflow for a version tag.
+# mise.lock holds no Intel macOS entry, and a plain `mise lock` adds none.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
-    tags: ["v*"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # `github.workflow` is the caller's name in a called run, so a release run
+  # on main and the CI run of the same ref do not cancel each other.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # mise.lock is lockfile format 5, which mise reads from 2026.11.15.
+  # Moved by hand, with every `mise_sha256` below and the two values in
+  # relock.yml: the checksums of that release's SHASUMS256.txt.
+  MISE_VERSION: 2026.11.15
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   platforms:
-    name: bazel test (${{ matrix.platform }})
+    name: gate (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       # One broken platform must not hide the results of the others.
       fail-fast: false
@@ -30,44 +43,95 @@ jobs:
         include:
           - platform: linux-amd64
             runner: ubuntu-26.04
+            mise: linux-x64
+            mise_sha256: e73c31d180fce11e0852f354f112b1b0d7412f666d725fe3fbb39d1dfb147676
           - platform: linux-arm64
             runner: ubuntu-26.04-arm
-          - platform: macos-amd64
-            runner: macos-26-intel
+            mise: linux-arm64
+            mise_sha256: db26d03190c2b49d6f625f95dce2ce637f534fb50b4aff2ad8432cce6ae3d411
           - platform: macos-arm64
             runner: macos-26
+            mise: macos-arm64
+            mise_sha256: ea7a9f1d75156348bfd334c784c9a6e5c29f9e9edf4567555d552ce3d48a571d
           - platform: windows-amd64
             runner: windows-2025
-            # A short output root: Windows MAX_PATH and the crate_universe tree.
-            bazelrc: "startup --output_user_root=C:/b"
+            mise: windows-x64.zip
+            mise_sha256: a5d1bb456452acd9ab259b6bd056e0fd71a908f4a2bd1b322433c2402f636052
           - platform: windows-arm64
             runner: windows-11-arm
-            bazelrc: "startup --output_user_root=C:/b"
+            mise: windows-arm64.zip
+            mise_sha256: f4d63e2e330444440b4dbc3fec3a1a478ba4b3e5a8c0a54c60fbb6b47654463b
     steps:
-      # Keep LF, so buildifier, markdownlint, and the generate check see the
-      # committed bytes.
-      - name: Disable CRLF conversion
-        shell: bash
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # .gitattributes keeps LF in every checkout, Windows included, so the
+      # generate check sees the committed bytes.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: bazel-contrib/setup-bazel@104e3eea9447cdaa4b00d0fb46191a3985d26ab3 # 0.19.1
-        with:
-          bazelisk-cache: true
-          bazelrc: ${{ matrix.bazelrc }}
-          disk-cache: ${{ github.workflow }}-${{ matrix.platform }}
-          repository-cache: true
-          # A run reads the caches of its own ref and of main. Only main and
-          # manual runs save them: a tag or a pull request is built once, its
-          # caches would never be read again and would evict useful ones.
-          cache-save: ${{ github.ref_type != 'tag' && github.event_name != 'pull_request' }}
-      - run: bazel test //... --keep_going --test_output=errors
-      # Stop the server before the post step saves the caches: on Windows a
-      # live server holds files open and the save fails.
-      - name: Stop Bazel
-        if: always()
-        run: bazel shutdown
+
+      - name: Install Rust
+        run: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            if [[ "${RUNNER_OS}" == "Windows" ]]; then
+              arch="$([[ "${{ matrix.platform }}" == windows-arm64 ]] && echo aarch64 || echo x86_64)"
+              curl -fsSL -o "${RUNNER_TEMP}/rustup-init.exe" \
+                "https://static.rust-lang.org/rustup/dist/${arch}-pc-windows-msvc/rustup-init.exe"
+              "${RUNNER_TEMP}/rustup-init.exe" -y --profile minimal --default-toolchain none
+              cygpath -w "${USERPROFILE}/.cargo/bin" >> "${GITHUB_PATH}"
+            else
+              curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+              echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+            fi
+          fi
+
+      # rust-toolchain.toml selects the toolchain and its components
+      # (clippy, rustfmt) for the gate.
+      - name: Install the toolchain
+        run: rustup toolchain install
+
+      - name: Install mise
+        run: |
+          set -euo pipefail
+          asset="mise-v${MISE_VERSION}-${{ matrix.mise }}"
+          dir="${RUNNER_TEMP}/mise"
+          mkdir -p "${dir}"
+          curl -fsSL -o "${dir}/${asset}" \
+            "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/${asset}"
+          # By OS, not by what is on PATH: macOS ships a BSD `sha256sum`
+          # that does not read a checksum list from stdin.
+          if [[ "${RUNNER_OS}" == "macOS" ]]; then
+            echo "${{ matrix.mise_sha256 }}  ${dir}/${asset}" | shasum -a 256 -c
+          else
+            echo "${{ matrix.mise_sha256 }}  ${dir}/${asset}" | sha256sum -c
+          fi
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            pwsh -NoProfile -Command "Expand-Archive -Path '$(cygpath -w "${dir}/${asset}")' -DestinationPath '$(cygpath -w "${dir}")'"
+            bin="$(dirname "$(find "${dir}" -name mise.exe | head -n 1)")"
+            cygpath -w "${bin}" >> "${GITHUB_PATH}"
+          else
+            mv "${dir}/${asset}" "${dir}/mise"
+            chmod +x "${dir}/mise"
+            echo "${dir}" >> "${GITHUB_PATH}"
+          fi
+
+      # Every tool at its version in mise.toml, checked against mise.lock.
+      # The token lifts GitHub's rate limit on the release downloads.
+      - name: Install the tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mise --version
+          mise trust
+          mise install --locked
+
+      # The task scripts run in bash: here, the bash of Git for Windows,
+      # first on PATH in a bash step.
+      - name: Gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run gate
 
   # The published crates must build and test with the declared
   # `rust-version`, older than the pinned toolchain. Cargo only, on one
@@ -77,13 +141,14 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       # The version comes from Cargo.toml, so the check cannot drift from
       # the declared floor. `+<version>` overrides rust-toolchain.toml.
       - name: Build and test with the minimum Rust version
-        shell: bash
         run: |
           set -euo pipefail
           if ! command -v rustup >/dev/null; then

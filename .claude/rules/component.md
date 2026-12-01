@@ -18,18 +18,15 @@ would stop mattering. Do not propose it again without a new reason.
 
 ## One channel to consumers
 
-A consumer gets everything through the Cargo dependency: the crate by git
-tag. The `(markdown.body)` option ships inside the crate
-(`rust/markdown/proto/markdown/options.proto`); a build script reaches it
-through `PROTO_INCLUDE`, Bazel through a crate_universe annotation on the
-crate's repository (README, "Proto option"). Never a `bazel_dep` as well:
-two channels for one library drift apart (Knowqore once pinned Cargo
-`v0.3.1` and `bazel_dep` `0.2.3`).
+A consumer gets everything through the Cargo dependency: the crate from
+crates.io or by git tag. The `(markdown.body)` option ships inside the
+crate (`rust/markdown/proto/markdown/options.proto`); a build script
+reaches it through `PROTO_INCLUDE`. Never a second channel for the option
+or for anything else: two channels for one library drift apart.
 
 Anything a consumer needs at build time lives inside the crate's
-directory, `rust/markdown`: crate_universe fetches a git crate with
-`strip_prefix` set to that directory, so a file outside it never reaches
-the consumer.
+directory, `rust/markdown`: the published package holds that directory
+only, so a file outside it never reaches the consumer.
 
 ```text
 # BAD — a file consumers need, outside the crate

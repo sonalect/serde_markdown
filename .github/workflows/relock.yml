@@ -1,0 +1,85 @@
+# Renovate updates mise.lock itself only for the tools its mise manager
+# knows. The buffa plugins in mise.toml are aliases that a regex manager
+# moves, which leaves the lock stale, and `mise install --locked` then fails.
+# This job locks every platform again on a Renovate branch and pushes what
+# changed.
+#
+# The push uses the secret REPIN_TOKEN (a fine-grained token with Contents
+# read and write on this repository), not GITHUB_TOKEN: a push made with
+# GITHUB_TOKEN starts no workflow, so CI would never test the relocked tree.
+name: Relock
+
+on:
+  pull_request:
+    paths:
+      - mise.toml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relock-${{ github.head_ref }}
+  cancel-in-progress: true
+
+env:
+  # As in ci.yml; the checksum is that of the linux-x64 binary.
+  MISE_VERSION: 2026.11.15
+  MISE_SHA256: e73c31d180fce11e0852f354f112b1b0d7412f666d725fe3fbb39d1dfb147676
+
+jobs:
+  relock:
+    if: startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      # No credentials on disk while mise reads the new releases; the push
+      # token appears only in the push step.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+
+      - name: Install mise
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="${RUNNER_TEMP}/mise"
+          mkdir -p "${dir}"
+          curl -fsSL -o "${dir}/mise" \
+            "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/mise-v${MISE_VERSION}-linux-x64"
+          echo "${MISE_SHA256}  ${dir}/mise" | sha256sum -c
+          chmod +x "${dir}/mise"
+          echo "${dir}" >> "${GITHUB_PATH}"
+
+      # No `--platform`: a plain run locks every platform mise.lock holds,
+      # the musl ones included, and prunes the entries of the old version.
+      - name: Lock the tools
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mise trust
+          mise lock
+
+      - name: Push the new lock
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref }}
+          REPIN_TOKEN: ${{ secrets.REPIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          git add -A mise.lock .mise/locks
+          if git diff --cached --quiet; then
+            echo "The lock is current."
+            exit 0
+          fi
+          if [ -z "$REPIN_TOKEN" ]; then
+            echo "::error::mise.lock is stale and the secret REPIN_TOKEN is not set."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Lock the mise tools."
+          git push "https://x-access-token:${REPIN_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${BRANCH}"

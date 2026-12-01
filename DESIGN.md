@@ -410,9 +410,8 @@ Edition 2023 / 2024 files import it the same way.
 
 The file sits inside the crate, so the Cargo dependency is the one channel a
 consumer needs: a build script passes `serde_markdown::PROTO_INCLUDE` as an
-include path, and Bazel reaches the file in the crate's crate_universe
-repository through an annotation (§6.5). There is no Bazel module to depend
-on as well, so the proto and the crate cannot drift to different versions.
+include path. The option has no second channel, so the proto and the crate
+cannot drift to different versions.
 
 ```protobuf
 syntax = "proto3";
@@ -464,7 +463,7 @@ for (path, attr) in attrs.field_attributes() {
 config.compile()?;
 ```
 
-`annotate_markdown_body` walks the `FileDescriptorSet`, finds fields with `(markdown.body) = true`, and returns the attributes. The caller injects them with buffa `message_attribute` / `field_attribute`. No fork of `buffa-codegen`. The helper is public. Feature `buffa` is off-default; Bazel still enables it for CI.
+`annotate_markdown_body` walks the `FileDescriptorSet`, finds fields with `(markdown.body) = true`, and returns the attributes. The caller injects them with buffa `message_attribute` / `field_attribute`. No fork of `buffa-codegen`. The helper is public. Feature `buffa` is off-default; the gate still builds and tests it.
 
 v1 targets **owned** generated messages. `PageView<'a>` is a non-goal until owned round-trips are solid (views already `Serialize` with `json`, so a later pass can allow `to_string` on views).
 
@@ -664,7 +663,7 @@ A value's own `Serialize` or `Deserialize`, a YAML / JSON / TOML codec call, and
 DESIGN.md                                 # format mapping (normative)
 ROADMAP.md                                # implementation stages M0–M16
 proto/markdown/testdata/*.proto           # fixture messages (buffa generate)
-rust/proto/markdown/                      # bazel run //proto/markdown:generate
+rust/proto/markdown/                      # mise run generate
 rust/markdown/                            # format crate
 rust/markdown/proto/markdown/options.proto  # public (markdown.body) option, shipped in the crate
 rust/markdown/testdata/markdown/          # golden documents
@@ -685,7 +684,7 @@ buffa = ["dep:buffa", "dep:buffa-types", "dep:buffa-descriptor"]
 tokio = ["dep:tokio"]
 ```
 
-Feature `buffa` is **off-default**. Bazel CI still enables it. `annotate_markdown_body` is public (not `doc(hidden)`).
+Feature `buffa` is **off-default**. The gate still builds and tests it. `annotate_markdown_body` is public (not `doc(hidden)`).
 
 YAML crate: **`yaml_serde` 0.10** (YAML Organization fork of `serde_yaml`). Not `serde_yaml` (archived), not `serde_yml` (unmaintained / RUSTSEC).
 
@@ -770,43 +769,30 @@ src/buffa.rs      // cfg(feature = "buffa") annotate helper
 
 under `rust/markdown/`.
 
-## 6.5 Bazel and Buf
+## 6.5 mise and Buf
 
-bzlmod, `bazel_utils_*`, hermetic Buf, buffa plugins, `write_source_files` back into the tree.
+Cargo builds the crates. mise (`mise.toml`) pins every tool outside Cargo, checks each against `mise.lock`, and holds the tasks. The Rust toolchain is `rust-toolchain.toml`.
 
 | Path | Role |
 | --- | --- |
-| `MODULE.bazel` | `serde_markdown` module, `protobuf` 36.2, `rules_rust`, `bazel_utils_{bazel,buf,core,md,protoc,rust}` |
-| `buf.MODULE.bazel` | Buf CLI `v1.73.0`; `protoc.plugin` pins `protoc-gen-buffa` and `protoc-gen-buffa-packaging` `v0.9.2` |
-| `rust.MODULE.bazel` | Rust 1.99.0 / edition 2024, crate_universe (workspace crates only) |
+| `mise.toml`, `mise.lock` | buf, protoc, `protoc-gen-buffa` and `protoc-gen-buffa-packaging`, cargo-deny, markdownlint; the tasks `gate` (with `mise audit` of these tools), `generate`, `format` |
+| `rust-toolchain.toml` | the toolchain we build with (newer than `rust-version`), with clippy and rustfmt |
+| `.cargo/config.toml` | the resolver takes no crate version published less than two days ago |
+| `deny.toml` | cargo-deny: advisories, licences, duplicate crates, sources |
 | `buf.yaml` | modules `rust/markdown/proto` (the option), `proto/` (fixtures), and `rust/examples/protobuf/proto` (LSP, lint, format) |
-| `buf.gen.rust.yaml` | local `protoc-gen-buffa` (`json=true`) + local `protoc-gen-buffa-packaging`; `inputs` is `proto/` only |
-| `proto/markdown/BUILD.bazel` | `buf_module` (fixtures, the option from `//rust/markdown:proto`, the example), lint, format, generate → `rust/proto/markdown` (`protoc.plugin` tags on PATH) |
-| `rust/examples/protobuf` | consumer-shaped `build.rs` (`buffa_build` + `annotate_markdown_body`); Bazel `cargo_build_script` + `protoc_prefix` from the proto toolchain prebuilt (not `@protobuf//:protoc`). No checked-in stubs. `cargo run -p example-protobuf` needs `PROTOC`. |
+| `buf.gen.rust.yaml` | local `protoc-gen-buffa` (`json=true`) + local `protoc-gen-buffa-packaging`; `inputs` is `proto/` only; output `rust/proto/markdown` |
+| `rust/examples/protobuf` | consumer-shaped `build.rs` (`buffa_build` + `annotate_markdown_body`) that runs `protoc`. No checked-in stubs. |
 
 Commands:
 
 ```bash
-bazel run //proto/markdown:generate
-bazel test //proto/markdown:generate_test
-bazel test //proto/markdown:lint
-bazel run //proto/markdown:format
-bazel test //rust:lint
-bazel test //rust:vuln
-bazel test //bazel:lint
-bazel test //bazel:markdown
-bazel run //bazel:format
+mise run gate      # the whole check, as CI runs it
+mise run generate  # rewrite rust/proto/markdown
+mise run format    # rustfmt and buf format
+mise tasks         # every task, each runnable alone
 ```
 
 `annotate_markdown_body` applies for consumers who compile their own `.proto` files. The in-tree protobuf example is that path. This repo’s fixtures in `proto/markdown/testdata/` (`markdown.testdata.*`) stay on Buf generate into `rust/proto/markdown` so WKT + `(markdown.body)` round-trips can be tested against generated buffa types. They are not part of the public `markdown` proto API. Matching golden Markdown lives in `rust/markdown/testdata/markdown/`; hand-written structs are `serde_markdown` test-only types in `src/testdata/`.
-
-Downstream Bazel users reach `markdown/options.proto` through the same Cargo
-dependency that brings the crate, not through a `bazel_dep`. crate_universe
-fetches a git crate with `strip_prefix` set to the crate's directory, so the
-crate's repository holds `proto/markdown/options.proto`. An annotation names
-it and aliases it into the hub; `buf_deps` with `strip_import_prefix =
-"/proto"` stages it as `markdown/options.proto`. The README shows the
-annotation.
 
 ## 7. Errors
 
@@ -880,7 +866,7 @@ Exact `Display` wording lives in rustdoc. `FormatDisabled` displays as `format n
 - Buffa-generated messages with `(markdown.body)` and proto3 `optional` (`proto/markdown/testdata/`).
 - Hand-written structs with `buffa_types::Timestamp` in the fence and `String` in the body (`src/testdata/types.rs`).
 - Enums in the fields and the body, `rename_all` and raw identifiers, `Vec<u8>` bodies that read as lists, `#[serde(default)]` body fields, TOML date-times (`src/acceptance.rs`, `review`).
-- Feature matrix, the sets Bazel builds and tests: all features, `no_json`, `no_toml`, `no_yaml`, `minimal` (none at all), `tokio_only`, and `buffa_only`. Other combinations are not built.
+- Feature matrix, the sets the gate builds and tests: all features, `no_json`, `no_toml`, `no_yaml`, `minimal` (none at all), `tokio_only`, and `buffa_only`. Other combinations are not built.
 
 ## 10. Non-goals (v1)
 
@@ -914,5 +900,6 @@ Stage order is [ROADMAP.md](ROADMAP.md) (M0–M16). This section is only that po
 | 9 | Protobuf option number **`20260917`**. |
 | 10 | `BODY_FIELDS` uses buffa proto3 JSON names (`published_at` → `publishedAt`). |
 | 11 | **Handwritten `Error` / `ErrorKind`.** No `thiserror`, no `anyhow`, no proto error envelope. Callers match `kind()`. `Syntax` has a byte offset. Decoder and IO failures are `source()`. |
+| 12 | **Cargo and mise, no Bazel** (1 December 2026). The repository ships no Bazel module and no BUILD files, and documents no Bazel setup for a consumer. |
 
 Open questions: none.

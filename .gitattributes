@@ -1,0 +1,4 @@
+# LF in every checkout, Windows included: the generate check compares the
+# checked-in generated files byte for byte with the plugins' output,
+# and the golden documents are compared the same way.
+* text=auto eol=lf

@@ -54,11 +54,6 @@
 /// The file ships inside this crate, so the Cargo dependency that brings the
 /// library also brings the option. Pass this to buffa or protoc includes so
 /// `import "markdown/options.proto"` resolves.
-///
-/// This is for Cargo builds. Under Bazel, `CARGO_MANIFEST_DIR` is a path in
-/// the action's execution root, filled in at compile time, so the baked
-/// constant is not a stable directory for a build script: a Bazel build script
-/// takes the directory from the annotated filegroup instead.
 pub const PROTO_INCLUDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/proto");
 
 #[cfg(feature = "buffa")]

@@ -8,7 +8,7 @@ changes while `## [Unreleased]` still omits them.
 
 Keep a Changelog groups: `Added`, `Changed`, `Fixed`, `Removed`. English.
 The user-facing *why* / effect, not a file list. New notes go under
-`## [Unreleased]`. Do **not** bump the crate / `MODULE.bazel` version here:
+`## [Unreleased]`. Do **not** bump the crate version here:
 that is a release (`.claude/skills/versioning/SKILL.md`).
 
 If Unreleased already states the change, leave it. If it is stale or
@@ -33,15 +33,16 @@ wrong, edit it.
 - Clippy / rustc lint-only: same public API, same written bytes, same
   runtime behaviour.
 - CI and bot configuration (`.github/**`).
-- A dependency update that only moves tooling: Bazel, Bazel modules,
-  `bazel_utils`, buf, the protoc plugins, the Rust toolchain, GitHub
-  Actions, or a crate only the examples and tests use.
+- A dependency update that only moves tooling: the tools of `mise.toml`
+  (buf, protoc, the protoc plugins, cargo-deny, Node, markdownlint), the
+  Rust toolchain, GitHub Actions, or a crate only the examples and tests
+  use.
 - The owner explicitly waived the changelog for this commit.
 
 A Renovate pull request carries no `CHANGELOG.md` edit, even when it moves
-a crate `serde_markdown` or `serde_markdown_derive` depends on (the `=` pin
-forces that version on consumers). Those moves are written at release,
-from the diff since the last tag (`.claude/skills/versioning/SKILL.md`,
+a crate `serde_markdown` or `serde_markdown_derive` depends on. What a
+consumer sees of such a move, a raised lower bound of a range, is written
+at release, from the diff since the last tag (`.claude/skills/versioning/SKILL.md`,
 "Dependency moves"). Consumers take tags, not main, so `## [Unreleased]`
 only has to be complete when the tag is cut. A security update is
 released at once and gets its line in that release.

@@ -9,9 +9,8 @@ description = "Serde format crate: Rust structs to and from Markdown documents"
 readme = "../../README.md"
 keywords = ["serde", "markdown", "frontmatter", "yaml", "protobuf"]
 categories = ["encoding", "parser-implementations", "text-processing"]
-# proto/ ships markdown/options.proto (PROTO_INCLUDE); testdata/ lets
-# `cargo test` run from the published crate.
-exclude = ["BUILD.bazel"]
+# The package holds proto/ (markdown/options.proto, PROTO_INCLUDE) and
+# testdata/, so `cargo test` runs from the published crate.
 
 # docs.rs documents every feature: the buffa and tokio modules too.
 [package.metadata.docs.rs]
@@ -47,7 +46,7 @@ serde_markdown_derive = { workspace = true }
 buffa = { workspace = true }
 buffa-descriptor = { workspace = true }
 buffa-types = { workspace = true }
-# The async tests build a runtime; this also puts tokio into the Bazel hub.
+# The async tests build a runtime.
 tokio = { workspace = true, features = ["io-util", "rt"] }
 
 [lints]

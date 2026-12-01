@@ -17,6 +17,11 @@ use buffa_descriptor::generated::descriptor::{
     DescriptorProto, FieldDescriptorProto, FileDescriptorProto,
 };
 
+// Nothing here calls `buffa_types`. The feature depends on it so that the
+// well-known types in a caller's generated messages come with their proto3
+// JSON form.
+use buffa_types as _;
+
 /// Protobuf [`FileDescriptorSet`] walked by [`annotate_markdown_body`].
 pub use buffa_descriptor::generated::descriptor::FileDescriptorSet;
 

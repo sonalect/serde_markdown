@@ -37,10 +37,9 @@ Before calling such a change done:
    minor while major is 0.
 3. Check Knowqore as a real-world sample:
    `git grep -n serde_markdown ../knowqore` (or ask `scout`), and tell the
-   owner which of its call sites change. Name every pin it has: the Cargo
-   tag, and a `bazel_dep` if it still keeps one for `options.proto`
-   (`component.md`). Knowqore passing is a sample, not proof that other
-   consumers are safe.
+   owner which of its call sites change. Name every pin it has: the
+   version or git tag of each Cargo dependency on this library. Knowqore
+   passing is a sample, not proof that other consumers are safe.
 
 Do not edit a consumer's repository from this session unless the owner
 asks. `readiness.md` § "A plan that crosses repositories" applies.

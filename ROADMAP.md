@@ -24,7 +24,7 @@ Do not reopen those rows as new stages; M boxes implement them.
 **Stop after every stage.** The owner reviews that stage's result before
 the next stage starts. Spec stages (M0): the review artefact is the
 document diff. Implementation stages (M1–M16): the review artefact is the
-code + test diff, and `bazel test //...` is green. Do not start the next M
+code + test diff, and `mise run gate` is green. Do not start the next M
 stage from a verbal claim that the previous one is ready.
 
 Tick a box only when the cited *Check:* exists (implementation) or the
@@ -38,7 +38,11 @@ claim.
 
 Each stage has **Status:** `not started` | `in progress` | `done`. Set
 `done` only when every box in that stage is `[x]`. For M1–M16, Clippy is
-clean and `bazel test //...` has exited 0 on that tree.
+clean and `mise run gate` has exited 0 on that tree.
+
+The repository moved from Bazel to Cargo and mise on 1 December 2026
+(DESIGN.md §12). The checks of stages done before then name the Bazel
+commands that proved them at the time.
 
 If DESIGN.md has not yet decided a path, a field option, a fence
 language, or an error kind, stop. Amend DESIGN.md; do not invent a
@@ -167,7 +171,7 @@ order. Do not implement parse or ser/de.
 **Codes:** DESIGN.md §5.1, §6.4–6.5, §9 (fixtures on disk).
 
 Close only after M0 exists. The tree already compiled before this file.
-Do not reopen Bazel/Buf shape in a later M stage without amending
+Do not reopen the build and Buf shape in a later M stage without amending
 DESIGN.md §6.5.
 
 - [x] Workspace crates `serde_markdown` and `serde_markdown-proto`
