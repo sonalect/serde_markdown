@@ -26,7 +26,7 @@ them. Set up 8 October 2026; moved from Bazel to mise on 1 December 2026.
 | - | - | - |
 | one PR per crate | `Cargo.lock` within the `Cargo.toml` range; `Cargo.toml` only for a version out of it | crates.io |
 | `buffa` (grouped) | the buffa crates; the two `protoc-gen-buffa*` in `mise.toml` (regex manager) | crates.io, `anthropics/buffa` releases |
-| the other tools, one PR each | `mise.toml`: buf, protoc, cargo-deny, node, markdownlint-cli2 (mise manager) | GitHub releases, Node, npm |
+| the other tools, one PR each | `mise.toml`: buf, protoc, zizmor, cargo-deny, node, markdownlint-cli2 (mise manager) | GitHub releases, Node, npm |
 | `Rust toolchain` | `rust-toolchain.toml` | Rust release channel (`rust-version`) |
 | `GitHub Actions` | `.github/workflows/*.yml`, pinned by digest | GitHub |
 
@@ -72,6 +72,12 @@ A `buffa` update changes the generated fixtures: its pull request is red on
   lock, GitHub's digest of the asset, and three fresh downloads agreed, and
   the rerun passed: a bad download. **How to apply:** verify the asset the
   same way before a rerun; never loosen the lock.
+
+Decided by the owner (1 December 2026): delete `relock.yml`, with
+`REPIN_TOKEN` and `gitIgnoredAuthors` of `renovate.json5`, once a tool
+pull request shows that Renovate commits `mise.lock` itself (Node 26.14.0
+is expected to be the first). A buffa update then takes `mise lock` and
+`mise run generate` by hand on its branch.
 
 Still not seen:
 

@@ -775,7 +775,7 @@ Cargo builds the crates. mise (`mise.toml`) pins every tool outside Cargo, check
 
 | Path | Role |
 | --- | --- |
-| `mise.toml`, `mise.lock` | buf, protoc, `protoc-gen-buffa` and `protoc-gen-buffa-packaging`, cargo-deny, markdownlint; the tasks `gate` (with `mise audit` of these tools), `generate`, `format` |
+| `mise.toml`, `mise.lock` | buf, protoc, `protoc-gen-buffa` and `protoc-gen-buffa-packaging`, cargo-deny, zizmor, markdownlint; the tasks `gate` (with `mise audit` of these tools), `generate`, `format` |
 | `rust-toolchain.toml` | the toolchain we build with (newer than `rust-version`), with clippy and rustfmt |
 | `.cargo/config.toml` | the resolver takes no crate version published less than two days ago |
 | `deny.toml` | cargo-deny: advisories, licences, duplicate crates, sources |

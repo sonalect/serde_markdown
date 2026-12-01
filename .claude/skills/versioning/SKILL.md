@@ -92,8 +92,8 @@ Only when the owner asked to release, and only from `main`:
 
 1. Commit the version bump and `CHANGELOG.md` on `main` (after
    `mise run gate`) and push it.
-2. Run the workflow by hand on `main` and wait for it: all of CI, no
-   Release.
+2. Run the workflow by hand on `main` and wait for it: all of CI and the
+   publish dry run, no Release.
 
    ```bash
    gh workflow run Release --ref main
@@ -111,7 +111,8 @@ The tag starts `.github/workflows/release.yml`; nothing else does. It:
    `main`, has a message body, and is `v` plus the version in `Cargo.toml`
    with `## [MAJOR.MINOR.PATCH]` in `CHANGELOG.md`;
 2. runs all of CI (`ci.yml`): `mise run gate` on five platforms, and the
-   published crates with the minimum Rust version;
+   published crates with the minimum Rust version; and a dry run of the
+   publish of both crates;
 3. when all of that passes, publishes the GitHub Release for the tag: the
    tag message's subject is the title, its body the notes. Not a draft, not
    a prerelease.

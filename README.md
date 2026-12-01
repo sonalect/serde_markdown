@@ -332,7 +332,7 @@ mise trust && mise install --locked
 
 The fast loop, and the gate before a commit (tests and clippy in each
 feature set, rustfmt, cargo-deny, `mise audit`, buf lint and format, the
-generate check, markdownlint):
+generate check, zizmor over the workflows, markdownlint):
 
 ```bash
 cargo test --workspace --all-features   # --all-features builds the async form too

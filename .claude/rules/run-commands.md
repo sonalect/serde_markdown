@@ -29,7 +29,8 @@ hand.
   output), `lint:proto` (buf lint and buf format), `lint:rust` (clippy),
   `fmt:rust` (`cargo fmt --check`), `deny:rust` (cargo-deny,
   `deny.toml`), `audit:tools` (`mise audit`: the versions `mise.toml`
-  pins against OSV.dev), `lint:markdown` (markdownlint over every `*.md`,
+  pins against OSV.dev), `lint:actions` (zizmor over
+  `.github/workflows`), `lint:markdown` (markdownlint over every `*.md`,
   `.claude/` included), and `test`. `mise tasks` lists them; each runs
   alone as `mise run <task>`. `mise run format` fixes Rust and proto
   formatting.

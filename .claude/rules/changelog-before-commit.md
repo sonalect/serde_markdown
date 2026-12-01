@@ -34,7 +34,8 @@ wrong, edit it.
   runtime behaviour.
 - CI and bot configuration (`.github/**`).
 - A dependency update that only moves tooling: the tools of `mise.toml`
-  (buf, protoc, the protoc plugins, cargo-deny, Node, markdownlint), the
+  (buf, protoc, the protoc plugins, zizmor, cargo-deny, Node,
+  markdownlint), the
   Rust toolchain, GitHub Actions, or a crate only the examples and tests
   use.
 - The owner explicitly waived the changelog for this commit.

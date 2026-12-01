@@ -35,6 +35,9 @@ protoc = "36.2"
 protoc-gen-buffa = { version = "0.9.2", matching = "protoc-gen-buffa-v", bin = "protoc-gen-buffa", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-v{{ version }}-windows-x86_64.exe" } } }
 protoc-gen-buffa-packaging = { version = "0.9.2", matching = "protoc-gen-buffa-packaging-v", bin = "protoc-gen-buffa-packaging", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-packaging-v{{ version }}-windows-x86_64.exe" } } }
 
+# GitHub Actions: the security linter of the workflows.
+zizmor = "1.33.1"
+
 # Rust: the checks of the dependency graph (deny.toml).
 cargo-deny = "0.22.2"
 
@@ -104,6 +107,11 @@ run = "cargo deny --locked check --hide-inclusion-graph -D unnecessary-skip -D u
 description = "Known vulnerabilities in the versions [tools] pins (OSV.dev; needs the network)"
 run = "mise audit"
 
+[tasks."lint:actions"]
+description = "zizmor: security findings in the GitHub workflows"
+# Offline: the same findings on every run, with no token.
+run = "zizmor --offline --no-progress .github/workflows"
+
 [tasks."lint:markdown"]
 description = "markdownlint over every *.md"
 run = "markdownlint-cli2"
@@ -130,6 +138,7 @@ depends = [
   "fmt:rust",
   "deny:rust",
   "audit:tools",
+  "lint:actions",
   "lint:markdown",
   "test",
 ]

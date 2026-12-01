@@ -3,7 +3,7 @@
 Never create a git commit until `mise run gate` has exited 0 on **this
 working tree** in this session. `cargo test` alone is not enough: CI runs
 the gate (the generated-file check, clippy and the tests in each feature
-set, rustfmt, cargo-deny, `mise audit`, buf lint and format,
+set, rustfmt, cargo-deny, `mise audit`, buf lint and format, zizmor,
 markdownlint).
 
 Follow `run-commands.md`: repo root (`mise.toml`), unsandboxed. After a

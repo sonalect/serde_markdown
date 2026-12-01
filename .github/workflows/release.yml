@@ -3,12 +3,13 @@
 #      notes in its message (.claude/rules/release-tag.md), and match the
 #      version in Cargo.toml and CHANGELOG.md;
 #   2. all of CI (ci.yml): the gate on five platforms, and the published
-#      crates with the minimum Rust version;
+#      crates with the minimum Rust version; and a dry run of the publish of
+#      both crates;
 #   3. when all of these pass, the GitHub Release for the tag, titled with
 #      the tag message's subject, the message's body as notes. The crates go
 #      to crates.io by hand (.claude/skills/versioning/SKILL.md).
 # A manual run (workflow_dispatch) is the dry run before tagging: step 2,
-# without the publish.
+# without the Release.
 name: Release
 
 on:
@@ -38,6 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Tag is annotated, on main, and matches the version
         if: startsWith(github.ref, 'refs/tags/')
@@ -69,11 +71,35 @@ jobs:
   ci:
     name: CI
     needs: version
-    uses: ./.github/workflows/ci.yml
+    uses: $/.github/workflows/ci.yml
+
+  # What `cargo publish` would refuse is found before the crates are
+  # published by hand, and in the dry run before the tag. A version already
+  # on crates.io is only a warning here.
+  package:
+    name: Package for crates.io
+    needs: version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dry run of the publish
+        run: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            export PATH="${HOME}/.cargo/bin:${PATH}"
+          fi
+          rustup toolchain install
+          cargo publish --locked --dry-run -p serde_markdown_derive -p serde_markdown
 
   release:
     name: Release
-    needs: ci
+    needs: [ci, package]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -84,6 +110,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Publish the release
         env:

@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 concurrency:
-  # `github.workflow` is the caller's name in a called run, so a release run
-  # on main and the CI run of the same ref do not cancel each other.
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A new push to a pull request cancels the run of the old one. Every other
+  # run has a group of its own, so each commit of main is checked.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -70,11 +70,13 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust
+        env:
+          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           if ! command -v rustup >/dev/null; then
             if [[ "${RUNNER_OS}" == "Windows" ]]; then
-              arch="$([[ "${{ matrix.platform }}" == windows-arm64 ]] && echo aarch64 || echo x86_64)"
+              arch="$([[ "${PLATFORM}" == windows-arm64 ]] && echo aarch64 || echo x86_64)"
               curl -fsSL -o "${RUNNER_TEMP}/rustup-init.exe" \
                 "https://static.rust-lang.org/rustup/dist/${arch}-pc-windows-msvc/rustup-init.exe"
               "${RUNNER_TEMP}/rustup-init.exe" -y --profile minimal --default-toolchain none
@@ -91,9 +93,12 @@ jobs:
         run: rustup toolchain install
 
       - name: Install mise
+        env:
+          MISE_ASSET: ${{ matrix.mise }}
+          MISE_SHA256: ${{ matrix.mise_sha256 }}
         run: |
           set -euo pipefail
-          asset="mise-v${MISE_VERSION}-${{ matrix.mise }}"
+          asset="mise-v${MISE_VERSION}-${MISE_ASSET}"
           dir="${RUNNER_TEMP}/mise"
           mkdir -p "${dir}"
           curl -fsSL -o "${dir}/${asset}" \
@@ -101,9 +106,9 @@ jobs:
           # By OS, not by what is on PATH: macOS ships a BSD `sha256sum`
           # that does not read a checksum list from stdin.
           if [[ "${RUNNER_OS}" == "macOS" ]]; then
-            echo "${{ matrix.mise_sha256 }}  ${dir}/${asset}" | shasum -a 256 -c
+            echo "${MISE_SHA256}  ${dir}/${asset}" | shasum -a 256 -c
           else
-            echo "${{ matrix.mise_sha256 }}  ${dir}/${asset}" | sha256sum -c
+            echo "${MISE_SHA256}  ${dir}/${asset}" | sha256sum -c
           fi
           if [[ "${RUNNER_OS}" == "Windows" ]]; then
             pwsh -NoProfile -Command "Expand-Archive -Path '$(cygpath -w "${dir}/${asset}")' -DestinationPath '$(cygpath -w "${dir}")'"
@@ -128,9 +133,9 @@ jobs:
 
       # The task scripts run in bash: here, the bash of Git for Windows,
       # first on PATH in a bash step.
+      # No token here: the gate runs the tests and the build scripts of the
+      # dependencies.
       - name: Gate
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: mise run gate
 
   # The published crates must build and test with the declared

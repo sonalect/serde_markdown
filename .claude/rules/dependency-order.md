@@ -43,7 +43,7 @@ yaml_serde = { workspace = true, optional = true }
 ## mise.toml
 
 `[tools]` and `[tool_alias]`: grouped by purpose under a comment (Protocol
-Buffers, Rust, Markdown), the entries of a group alphabetical, a plugin
+Buffers, GitHub Actions, Rust, Markdown), the entries of a group alphabetical, a plugin
 right after the tool it plugs into.
 
 Does not replace `dependency-quarantine.md`, which applies to every tool
