@@ -68,10 +68,18 @@ A `buffa` update changes the generated fixtures: its pull request is red on
 - GitHub gave no `macos-arm64` runner four times that day ("The job was
   not acquired by Runner of type hosted"). **How to apply:** rerun the
   failed jobs (`gh run rerun <id> --failed`).
-- Once, on `windows-arm64`, the protoc archive failed its checksum. The
-  lock, GitHub's digest of the asset, and three fresh downloads agreed, and
-  the rerun passed: a bad download. **How to apply:** verify the asset the
-  same way before a rerun; never loosen the lock.
+- "Install the tools" failed four times with a checksum mismatch: protoc
+  twice and cargo-deny once on `windows-arm64`, zizmor once on
+  `linux-amd64`. The lock, GitHub's digests, and fresh downloads agreed on
+  the three assets, and the digests the runners got matched no asset of
+  the zizmor and cargo-deny releases. Cause, from the release notes of
+  mise 2026.12.0: GitHub's release CDN sometimes answers `618 jwt:expired`,
+  and older mise saved that body as the download. The logs show no status,
+  so this is a match, not a proof. mise 2026.12.0 (published
+  1 December 2026, 07:13 UTC) retries it. **How to apply:** move
+  `min_version` and `MISE_VERSION` to it once the quarantine lets it
+  through (3 December 2026); until then rerun the failed jobs. The check
+  did its work: never loosen it.
 
 Decided by the owner (1 December 2026): delete `relock.yml`, with
 `REPIN_TOKEN` and `gitIgnoredAuthors` of `renovate.json5`, once a tool
