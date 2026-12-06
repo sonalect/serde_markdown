@@ -30,7 +30,7 @@ protoc-gen-buffa-packaging = "github:anthropics/buffa"
 # which the build script of rust/examples/protobuf runs. buffa ships no
 # Windows ARM64 build: there its x64 one runs under the emulation of
 # Windows 11. The buffa plugins and the buffa crates stay on one version.
-buf = "1.75.0"
+buf = "1.76.0"
 protoc = "36.2"
 protoc-gen-buffa = { version = "0.9.2", matching = "protoc-gen-buffa-v", bin = "protoc-gen-buffa", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-v{{ version }}-windows-x86_64.exe" } } }
 protoc-gen-buffa-packaging = { version = "0.9.2", matching = "protoc-gen-buffa-packaging-v", bin = "protoc-gen-buffa-packaging", platforms = { windows-arm64 = { asset_pattern = "protoc-gen-buffa-packaging-v{{ version }}-windows-x86_64.exe" } } }
